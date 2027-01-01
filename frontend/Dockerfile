@@ -9,7 +9,7 @@ COPY . .
 RUN npm run build
 
 # --- Runtime stage ---
-FROM nginx:1.27-alpine
+FROM nginx:1.30-alpine
 COPY --from=build /build/dist /usr/share/nginx/html
 # nginx.conf je template: entrypoint pri startu u njega upisuje DNS resolver
 # (15-local-resolvers.envsh) i adresu backenda (16-backend-host.envsh), pa
