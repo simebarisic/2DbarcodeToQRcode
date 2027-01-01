@@ -78,6 +78,12 @@ jobs:
           kubectl -n barcode-to-qr port-forward svc/frontend 18083:80 >/tmp/pf-18083.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:18083/ >/dev/null && break; sleep 2; done
           echo "--- frontend/"; curl -sf localhost:18083/ | grep -q 'id="root"'
+          # nginx -> backend kroz DNS (resolver): nepodržan tip datoteke mora
+          # doći do backenda i vratiti njegov JSON 400, a ne nginx 502.
+          echo "--- frontend/api/convert (proxy na backend)"
+          code=$(printf x | curl -s -o /tmp/api.json -w '%{http_code}' -F 'file=@-;filename=x.txt;type=text/plain' localhost:18083/api/convert)
+          cat /tmp/api.json; echo
+          test "$code" = 400 && grep -q '"error"' /tmp/api.json
           echo "Smoke test prošao"
 
       - name: Dijagnostika (samo ako nešto padne)

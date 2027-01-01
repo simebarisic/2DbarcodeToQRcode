@@ -1,0 +1,17 @@
+#!/bin/sh
+# Sourcea ga entrypoint službenog nginx imagea (kao /docker-entrypoint.d/16-...),
+# nakon 15-local-resolvers.envsh, a prije 20-envsubst-on-templates.sh.
+#
+# Postavlja BACKEND_HOST za nginx.conf template. nginx-ov vlastiti resolver
+# NE koristi "search" domene iz /etc/resolv.conf, pa kratko ime "backend"
+# radi samo u Dockeru (ugrađeni DNS 127.0.0.11 zna imena compose servisa).
+# U Kubernetesu se ime proširi u puno ime Servicea iz search domene namespacea,
+# npr. backend.barcode-to-qr-dev.svc.cluster.local.
+# Ako je BACKEND_HOST već zadan izvana, ne dira se.
+
+if [ -z "${BACKEND_HOST:-}" ]; then
+  k8s_domain=$(awk '$1 == "search" { for (i = 2; i <= NF; i++) if ($i ~ /\.svc\./) { print $i; exit } }' /etc/resolv.conf 2>/dev/null || true)
+  BACKEND_HOST="backend${k8s_domain:+.$k8s_domain}"
+fi
+export BACKEND_HOST
+echo "$0: BACKEND_HOST=$BACKEND_HOST, resolver=${NGINX_LOCAL_RESOLVERS:-?}"
