@@ -2,6 +2,26 @@ import { useState, useRef } from 'react'
 
 const API_URL = '/api/convert'
 
+// Errors that nginx itself returns as an HTML page, before the request ever
+// reaches the backend (e.g. backend still starting up, or too slow).
+const PROXY_ERRORS = {
+  413: 'Datoteka je preveća. Maksimalna veličina je 10MB.',
+  502: 'Server se još pokreće ili trenutno nije dostupan. Pričekaj minutu pa pokušaj ponovno.',
+  503: 'Server se još pokreće ili trenutno nije dostupan. Pričekaj minutu pa pokušaj ponovno.',
+  504: 'Obrada je trajala predugo pa ju je server prekinuo. Pokušaj ponovno ili pošalji manju sliku / PDF s manje stranica.',
+}
+
+// Only the backend answers with JSON; anything else (nginx error page) yields null.
+async function readJson(response) {
+  const contentType = response.headers.get('content-type') || ''
+  if (!contentType.includes('application/json')) return null
+  try {
+    return await response.json()
+  } catch {
+    return null
+  }
+}
+
 export default function App() {
   const [preview, setPreview] = useState(null)
   const [file, setFile] = useState(null)
@@ -40,12 +60,20 @@ export default function App() {
       const response = await fetch(API_URL, {
         method: 'POST',
         body: formData,
+      }).catch(() => {
+        throw new Error('Ne mogu se spojiti na server. Provjeri je li aplikacija pokrenuta pa pokušaj ponovno.')
       })
 
-      const data = await response.json()
+      const data = await readJson(response)
 
       if (!response.ok) {
-        throw new Error(data.error || 'Konverzija nije uspjela.')
+        throw new Error(
+          data?.error || PROXY_ERRORS[response.status] || `Konverzija nije uspjela (HTTP ${response.status}).`
+        )
+      }
+
+      if (!data) {
+        throw new Error('Server je vratio neočekivan odgovor. Pokušaj ponovno.')
       }
 
       setResult(data)
